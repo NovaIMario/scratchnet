@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scratchnet</title>
+  <meta name="description" content="A convolutional neural network written from scratch in NumPy (no ML libraries), trained on MNIST, running live in your browser. Draw a digit and see what each layer sees.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232a78d6'/%3E%3Cpath d='M11 9h9l-6 15' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    try { var t = localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <span class="brand">
+        <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect width="32" height="32" rx="7" fill="var(--series-1)"/><path d="M11 9h9l-6 15" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Scratchnet
+      </span>
+      <a class="gh" href="https://github.com/NovaIMario/scratchnet">Source on GitHub</a>
+      <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch theme">◐</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="intro">
+      <h1>A neural network, from scratch</h1>
+      <p>A convolutional network written in NumPy with no machine-learning libraries: convolution, pooling, backpropagation and the Adam optimiser are all implemented by hand and checked against numerical gradients. It was trained on the 60,000 handwritten digits in MNIST and runs here in your browser. <strong id="headline-acc"></strong></p>
+    </section>
+
+    <section class="card play">
+      <div class="pad-col">
+        <h2>Draw a digit</h2>
+        <div class="pad-wrap">
+          <canvas id="pad" width="280" height="280" aria-label="Drawing pad. Draw a digit from 0 to 9 with the mouse, a finger or a pen."></canvas>
+          <p class="pad-hint" id="pad-hint">Draw here</p>
+        </div>
+        <div class="pad-actions">
+          <button type="button" class="btn" id="clear">Clear</button>
+          <button type="button" class="btn" id="sample">Show me a test image</button>
+        </div>
+      </div>
+      <div class="pred-col">
+        <h2>Prediction</h2>
+        <div class="verdict" aria-live="polite"><span class="big" id="big">?</span><span id="conf" class="conf">Draw something</span></div>
+        <div class="bars" id="bars" role="list" aria-label="Probability for each digit"></div>
+      </div>
+      <div class="see-col">
+        <h2>What the network sees</h2>
+        <div class="seen">
+          <figure><canvas id="input28" width="28" height="28" class="pix"></canvas><figcaption>Input: 28×28, centred like MNIST</figcaption></figure>
+        </div>
+        <h3>Layer 1: 8 filters</h3>
+        <div class="maps" id="maps1"></div>
+        <h3>Layer 2: 16 filters</h3>
+        <div class="maps small" id="maps2"></div>
+        <p class="note">Each square is one filter's response. Bright means the filter fired. Layer 1 picks up edges and stroke directions; layer 2 combines them into larger parts of digits.</p>
+      </div>
+    </section>
+
+    <div class="two">
+      <section class="card">
+        <h2>Training</h2>
+        <p class="note" id="train-note"></p>
+        <div class="mini-charts">
+          <figure><figcaption>Loss <span class="muted">(lower is better)</span></figcaption><div id="loss-chart" class="chart"></div></figure>
+          <figure><figcaption>Accuracy</figcaption><div id="acc-chart" class="chart"></div></figure>
+        </div>
+        <div class="legend">
+          <span><span class="key" style="background:var(--series-1)"></span>Training (augmented images)</span>
+          <span><span class="key" style="background:var(--series-2)"></span>Validation (5,000 held-out images)</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Where it goes wrong</h2>
+        <p class="note">Mistakes on the 10,000 test images. Each row is the true digit and each column is what the network said. The diagonal (correct answers) is greyed out so the errors stand out.</p>
+        <div id="confusion" class="confusion"></div>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Its most confident mistakes</h2>
+      <p class="note">The test images where the network was most sure and still wrong. A lot of them are hard for people too.</p>
+      <div class="gallery" id="gallery"></div>
+    </section>
+
+    <section class="card how">
+      <h2>How it works</h2>
+      <div class="arch" aria-label="Network architecture">
+        <div class="blk"><b>Input</b><span>28×28×1</span></div><i>→</i>
+        <div class="blk c"><b>Conv 3×3</b><span>8 filters · ReLU</span></div><i>→</i>
+        <div class="blk p"><b>Max pool</b><span>14×14×8</span></div><i>→</i>
+        <div class="blk c"><b>Conv 3×3</b><span>16 filters · ReLU</span></div><i>→</i>
+        <div class="blk p"><b>Max pool</b><span>7×7×16</span></div><i>→</i>
+        <div class="blk d"><b>Dense</b><span>128 · ReLU · dropout</span></div><i>→</i>
+        <div class="blk d"><b>Dense</b><span>10 · softmax</span></div>
+      </div>
+      <div class="cols">
+        <div>
+          <h3>Convolution as one matrix multiply</h3>
+          <p>Every 3×3 patch of the input is unrolled into a row (im2col, using a strided view so nothing is copied until the reshape), so a whole layer is a single <code>cols @ W</code>. The backward pass reverses it: one multiply for the weight gradient, then the patch gradients are added back into place (col2im).</p>
+        </div>
+        <div>
+          <h3>Checked against calculus</h3>
+          <p>Each layer's backward pass is compared with finite differences in float64 and must agree to within one part in a million. So is the gradient of the whole network, from the loss back to the first filter.</p>
+        </div>
+        <div>
+          <h3>Training</h3>
+          <p>AdamW with a warm-up and cosine learning-rate schedule, batches of 128, and dropout. Every training image is randomly rotated, scaled and shifted on each pass, so the network copes with digits that aren't drawn exactly like MNIST's.</p>
+        </div>
+        <div>
+          <h3>In the browser</h3>
+          <p>The trained weights are exported as base64 float32. A short JavaScript forward pass reproduces the network, and your drawing is cropped, scaled to 20×20 and centred by its centre of mass, the same way MNIST was prepared.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap footer">Trained on MNIST (LeCun, Cortes and Burges). Built with NumPy and plain JavaScript.</footer>
+</body>
+</html>
